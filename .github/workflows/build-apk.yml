@@ -1,18 +1,18 @@
-name: Build Android APK
+name: Build Play Store Android App
 
 on:
   push:
     branches:
       - main
       - master
-  workflow_dispatch: # ይህ በፈለግክ ጊዜ ራስህ በተን ነክተህ Build እንድታደርግ ይረዳሃል
+  workflow_dispatch:
 
 jobs:
   build:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout Source Code
+      - name: Checkout code
         uses: actions/checkout@v4
 
       - name: Set up JDK 17
@@ -20,20 +20,51 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
-          cache: 'gradle'
 
-      - name: Grant execute permission for gradlew
-        run: chmod +x gradlew
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install Cordova
+        run: npm install -g cordova
+
+      - name: Setup Project Structure
+        run: |
+          # የሞባይል አፕ መዋቅር መፍጠር (ያለ ማስታወቂያ)
+          cordova create android_project com.eayouth.union "EA Youth Union"
+          rm -rf android_project/www/*
+          
+          # ያንተን የዌብ ፋይሎች ወደ አፑ መዋቅር መቅዳት
+          cp -R index.html android_project/www/ || true
+          cp -R style.css android_project/www/ || true
+          cp -R app.js android_project/www/ || true
+          cp -R script.js android_project/www/ || true
+          
+          # ተጨማሪ ፎልደሮች ካሉህ እነሱንም መቅዳት
+          cp -R css android_project/www/ || true
+          cp -R js android_project/www/ || true
+          cp -R assets android_project/www/ || true
+          cp -R images android_project/www/ || true
+
+      - name: Add Android Platform
+        run: |
+          cd android_project
+          cordova platform add android
+
+      - name: Build APK & AAB (For Play Store)
+        run: |
+          cd android_project
+          # ለስልክህ መሞከሪያ APK መስራት
+          cordova build android --debug
+          # ለፕሌይ ስቶር የሚሆን AAB ማዘጋጀት
+          cordova build android --release -- --appx
         continue-on-error: true
 
-      - name: Build Release APK
-        run: ./gradlew assembleRelease
-        continue-on-error: true
-
-      - name: Upload APK Artifact
+      - name: Upload Output Files
         uses: actions/upload-artifact@v4
         with:
-          name: EA-Youth-Union-APK
+          name: EA-Youth-Union-App-Packages
           path: |
-            **/build/outputs/apk/release/*.apk
-            **/build/outputs/apk/debug/*.apk
+            android_project/platforms/android/app/build/outputs/apk/debug/*.apk
+            android_project/platforms/android/app/build/outputs/bundle/release/*.aab
